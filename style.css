@@ -368,6 +368,16 @@ body {
     border: 1px solid var(--gray-100);
 }
 
+/* Par défaut, cacher cards sur desktop */
+.cards-container {
+    display: none;
+}
+
+/* Par défaut, montrer table sur desktop */
+.table-container {
+    display: block;
+}
+
 .articles-table {
     width: 100%;
     border-collapse: collapse;
@@ -866,7 +876,11 @@ body {
     }
 
     .table-container {
-        display: none;
+        display: none !important;
+    }
+
+    .cards-container {
+        display: flex !important;
     }
 
     .modal-overlay {
@@ -923,11 +937,7 @@ body {
     }
 }
 
-@media (min-width: 769px) {
-    .cards-container {
-        display: none;
-    }
-}
+
 
 /* ============================================
    UTILITIES

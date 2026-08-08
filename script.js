@@ -558,8 +558,8 @@ function updateDisplay() {
 
     dom.emptyState.style.display = 'none';
     dom.noResults.style.display = 'none';
-    dom.tableContainer.style.display = 'block';
-    dom.cardsContainer.style.display = 'flex';
+    dom.tableContainer.style.display = '';   /* laisse le CSS responsive gérer */
+    dom.cardsContainer.style.display = '';   /* laisse le CSS responsive gérer */
 
     renderTable();
     renderCards();
