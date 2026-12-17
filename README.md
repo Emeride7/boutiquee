@@ -1,83 +1,257 @@
-# Project Hub PWA — emeride7
+📄 README.md pour ProGestion
+markdown
+# 🧾 ProGestion - Gestion de Devis & Factures
 
-Tableau de bord GitHub personnel. PWA installable sur mobile.
+**ProGestion** est une application web complète pour créer, gérer et exporter des devis, factures et proformas. Elle permet une synchronisation cloud multi-appareils et offre une interface moderne responsive.
 
-## Structure des fichiers
+🔗 **Demo en ligne** : [progestion.app](https://emeride7.github.io/facture_devis/)
 
-```
-project-hub/
-├── index.html      ← Application principale
-├── sw.js           ← Service Worker (cache + offline)
-├── manifest.json   ← Manifest PWA (installable)
-├── icon-192.png    ← Icône 192×192 px  ← À CRÉER
-├── icon-512.png    ← Icône 512×512 px  ← À CRÉER
-└── README.md
-```
+---
 
-## Déploiement sur GitHub Pages (recommandé)
+## ✨ Fonctionnalités
 
-1. Crée un nouveau repo GitHub : `project-hub`
-2. Copie tous les fichiers à la racine du repo
-3. Active GitHub Pages : Settings → Pages → Branch: main → / (root)
-4. Ton app sera accessible sur :
-   `https://emeride7.github.io/project-hub/`
+### 📝 Gestion des documents
+- ✅ Création de **Devis**, **Factures** et **Pro Forma**
+- ✅ Numérotation automatique (ex: D26-0001, F26-0001)
+- ✅ Date de validité pour devis et proformas
+- ✅ Logo de l'entreprise (upload image)
+- ✅ Signature numérique (upload image)
+- ✅ Support multi-devises (CFA, EUR, USD, GBP, XOF, MAD)
+- ✅ TVA et Remise configurables
 
-## Créer les icônes
+### 👥 Gestion clients
+- ✅ Carnet clients avec historique
+- ✅ Auto-complétion des clients
+- ✅ CA total par client
+- ✅ Sauvegarde automatique des coordonnées
 
-Les icônes sont nécessaires pour l'installation PWA.
-Options simples :
+### 📊 Tableau de bord (Dashboard)
+- ✅ Chiffre d'affaires total
+- ✅ Nombre de documents par type
+- ✅ Taux de conversion (devis acceptés/envoyés)
+- ✅ Devis expirant dans 7 jours
+- ✅ Top 5 clients (par CA)
+- ✅ Répartition des statuts
+- ✅ Derniers documents
 
-### Option A — Générateur en ligne
-- Va sur https://favicon.io/favicon-generator/
-- Texte : "PH", couleur fond : #00e5a0, texte : #0a0a0f
-- Télécharge et renomme en icon-192.png et icon-512.png
+### 📤 Export
+- ✅ **PDF** : Document professionnel avec logo et signature
+- ✅ **Excel** : Tableau des prestations
+- ✅ **WhatsApp** : Partage instantané avec message personnalisé
 
-### Option B — Image SVG convertie
-Utilise https://realfavicongenerator.net/ avec une image de ton choix.
+### ☁️ Synchronisation
+- ✅ Authentification via **Supabase**
+- ✅ Sauvegarde cloud multi-appareils
+- ✅ Stockage local hors ligne
+- ✅ Fusion intelligente des données
 
-### Option C — Utiliser ton avatar GitHub
-```
-curl -o icon-192.png "https://avatars.githubusercontent.com/emeride7?size=192"
-curl -o icon-512.png "https://avatars.githubusercontent.com/emeride7?size=512"
-```
+### 🔄 Productivité
+- ✅ Auto-save (700ms)
+- ✅ Undo/Redo (Ctrl+Z / Ctrl+Y)
+- ✅ Templates pré-définis (8 modèles)
+- ✅ Raccourcis clavier
+- ✅ Mode responsive (mobile/desktop)
 
-## Installation sur téléphone
+---
 
-### Android (Chrome)
-1. Ouvre l'URL dans Chrome
-2. Menu ⋮ → "Ajouter à l'écran d'accueil"
-3. Ou attends la bannière "Installer" en bas de l'app
+## 🛠️ Technologies utilisées
 
-### iPhone (Safari)
-1. Ouvre l'URL dans Safari
-2. Bouton Partager → "Sur l'écran d'accueil"
-3. Confirme
+| Technologie | Utilisation |
+|-------------|-------------|
+| HTML5 / CSS3 | Structure et styles |
+| JavaScript (Vanilla) | Logique métier |
+| Supabase | Authentification + Base de données |
+| jsPDF | Génération PDF |
+| SheetJS (XLSX) | Export Excel |
+| Font Awesome | Icônes |
+
+---
+
+## 🚀 Installation
+
+### Prérequis
+- Un compte [Supabase](https://supabase.com) (gratuit)
+- Un hébergeur web (Netlify, Vercel, GitHub Pages, etc.)
+
+### Étapes
+
+1. **Cloner le dépôt**
+```bash
+git clone https://github.com/votre-username/progestion.git
+cd progestion
+Configurer Supabase
+
+Créer un projet sur Supabase
+
+Exécuter les scripts SQL suivants :
+
+sql
+-- Table des documents
+CREATE TABLE documents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL,
+  doc_number TEXT NOT NULL,
+  doc_date TEXT,
+  doc_status TEXT DEFAULT 'draft',
+  client_name TEXT,
+  total_ttc NUMERIC,
+  data JSONB NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Table des profils utilisateurs
+CREATE TABLE user_profiles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
+  data JSONB NOT NULL DEFAULT '{}',
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Activer RLS (Row Level Security)
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
+
+-- Politiques de sécurité
+CREATE POLICY "Users can view own documents" ON documents FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own documents" ON documents FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own documents" ON documents FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own documents" ON documents FOR DELETE USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can view own profile" ON user_profiles FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own profile" ON user_profiles FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own profile" ON user_profiles FOR UPDATE USING (auth.uid() = user_id);
+Configurer les identifiants
+
+Ouvrir script.js
+
+Remplacer les valeurs SUPABASE_URL et SUPABASE_ANON
+
+Déployer
+
+Uploader les fichiers sur votre hébergeur
+
+Ou utiliser Netlify/Vercel (drag & drop)
+
+⌨️ Raccourcis clavier
+Raccourci	Action
+Ctrl+S	Sauvegarder le document
+Ctrl+Z	Annuler
+Ctrl+Y	Rétablir
+Ctrl+N	Nouveau document
+Ctrl+H	Ouvrir l'historique
+Ctrl+P	Exporter PDF
+Échap	Fermer les panneaux
+📱 Compatibilité
+Appareil	Statut
+Desktop (Windows/Mac/Linux)	✅ Parfait
+Tablette (iPad/Android)	✅ Adapté
+Mobile (iPhone/Android)	✅ Responsive
+Impression	✅ Optimisé
+🧪 Tests
+bash
+# Aucun build nécessaire - ouvrir directement index.html
+# Un serveur local recommande pour les tests Supabase
+npx serve .
+📁 Structure du projet
+text
+progestion/
+├── index.html          # Structure principale
+├── style.css           # Styles (responsive inclus)
+├── script.js           # Logique complète
+└── README.md           # Documentation
+🤝 Contribution
+Les contributions sont les bienvenues !
+
+Forker le projet
+
+Créer une branche (git checkout -b feature/amazing-feature)
+
+Commiter (git commit -m 'Add amazing feature')
+
+Pusher (git push origin feature/amazing-feature)
+
+Ouvrir une Pull Request
+
+
+
+👤 Auteur
+DJIVOESSOUN EMERIDE @Emeride7
+
+🙏 Remerciements
+Supabase pour l'authentification et la BDD
+
+jsPDF pour les exports PDF
+
+SheetJS pour les exports Excel
+
+Font Awesome pour les icônes
+
+📧 Contact
+Pour toute question ou suggestion : votre@email.com
+
+⭐ Support
+Si ce projet vous est utile, n'hésitez pas à :
+
+Laisser une ⭐ sur GitHub
+
+Partager autour de vous
+
+Signaler les bugs dans les issues
+
+🗺️ Roadmap
+Mode sombre
+
+Envoi par email
+
+Signature électronique (canvas)
+
+
+Version anglaise
+
+Export CSV des statistiques
+
+Relances automatiques
+
+Tags / Catégories
+
+Accès client avec lien sécurisé
+
+Fait avec ❤️ pour les entrepreneurs africains
+
+
+---
+
+## 📝 Version courte (si vous préférez)
+
+```markdown
+# 🧾 ProGestion
+
+Application web de gestion de devis, factures et proformas.
 
 ## Fonctionnalités
+- ✅ Création Devis / Facture / Pro Forma
+- ✅ Numérotation automatique
+- ✅ Carnet clients
+- ✅ Dashboard statistiques
+- ✅ Export PDF / Excel / WhatsApp
+- ✅ Synchronisation cloud (Supabase)
+- ✅ Auto-save, Undo/Redo
+- ✅ Templates pré-définis
+- ✅ Responsive mobile/desktop
 
-- **API GitHub** : récupère tous les repos publics de emeride7
-- **Cache 5 min** : évite les appels API répétés
-- **Dark / Light mode** : toggle persisté en localStorage
-- **Recherche** : filtre par nom, description et langage
-- **Filtres par langage** : chips générées automatiquement
-- **PWA installable** : manifest + service worker
-- **Mode offline** : shell servi depuis le cache
-- **Stats** : nombre de repos, stars totales, langages uniques
+## Technologies
+- HTML5, CSS3, JavaScript Vanilla
+- Supabase (Auth + Database)
+- jsPDF, SheetJS
 
-## Personnalisation
+## Installation
+1. Cloner le dépôt
+2. Configurer Supabase (SQL fourni)
+3. Remplacer les clés API dans script.js
+4. Déployer (Netlify/Vercel/GitHub Pages)
 
-Dans `index.html`, ligne CONFIG :
-```javascript
-const CONFIG = {
-  username: 'emeride7',   // ← Ton username GitHub
-  perPage:  100,           // ← Nombre max de repos
-  cacheTTL: 5 * 60 * 1000 // ← Durée du cache (ms)
-};
-```
 
-## Notes techniques
-
-- Zéro dépendance externe (sauf Google Fonts)
-- HTML/CSS/JS vanilla uniquement
-- API GitHub publique (60 requêtes/heure sans token)
-- Pour dépasser la limite : ajoute un token dans les headers fetch
+MIT

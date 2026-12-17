@@ -128,7 +128,7 @@
 
   function applyTheme(t) {
     document.documentElement.dataset.theme = t;
-    const i = document.querySelector('#btnTheme i'); if (i) i.className = t === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    const sw = document.getElementById('themeSwitch'); if (sw) sw.checked = t === 'dark';
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === 'dark' ? '#0b1220' : '#047857';
   }
 
@@ -832,6 +832,7 @@
     const nta = $('#docNotes'); if (nta && !nta.dataset.ph) nta.dataset.ph = nta.placeholder;
     if (nta) nta.placeholder = isBL ? 'Observations : état des colis, réserves, remarques du client…' : nta.dataset.ph;
     const mk = $('#btnMakeBL'); if (mk) mk.style.display = isBL ? 'none' : '';
+    const mk2 = $('#btnMakeBL2'); if (mk2) mk2.style.display = isBL ? 'none' : '';
     const sel = $('#docStatus');
     if (sel) {
       if (!state._statusOptsHTML) state._statusOptsHTML = sel.innerHTML;
@@ -1022,19 +1023,86 @@
         ticking = true;
         requestAnimationFrame(() => {
           const currentY = scroll.scrollTop;
+          const mab = document.getElementById('mobileActionBar');
           if (currentY > lastY + 4) {
             nav.classList.add('nav-hidden');
+            mab?.classList.add('nav-hidden');
           } else if (currentY < lastY - 4) {
             nav.classList.remove('nav-hidden');
+            mab?.classList.remove('nav-hidden');
           }
           lastY = currentY;
           ticking = false;
         });
       }, { passive: true });
     })();
+
+    // Bouton Retour du téléphone : revient à l'écran précédent au lieu de quitter l'app
+    (function setupBackButton() {
+      if (!window.history || !history.pushState) return;
+      let exitArmed = false;
+      try {
+        history.replaceState({ pg: 'root' }, '');
+        history.pushState({ pg: 'app', view: state.currentView || 'dashboard' }, '');
+      } catch (e) { return; }
+      window.__pgHist = true;
+      window.addEventListener('popstate', (e) => {
+        const s = e.state;
+        if (s && s.pg === 'app' && s.view) { switchView(s.view, true); return; }
+        // Racine atteinte : on revient au tableau de bord, puis on demande confirmation pour quitter
+        if (state.currentView && state.currentView !== 'dashboard') {
+          switchView('dashboard', true);
+          try { history.pushState({ pg: 'app', view: 'dashboard' }, ''); } catch (err) {}
+          return;
+        }
+        if (exitArmed) { exitArmed = false; history.back(); return; }
+        exitArmed = true;
+        toast('Appuyez encore sur Retour pour quitter', 'info', 2000);
+        try { history.pushState({ pg: 'app', view: 'dashboard' }, ''); } catch (err) {}
+        setTimeout(() => { exitArmed = false; }, 2000);
+      });
+    })();
+
+    // Tirer vers le bas pour actualiser (le brouillon est sauvegardé automatiquement)
+    (function setupPullToRefresh() {
+      const scroll = document.querySelector('.page-scroll');
+      if (!scroll) return;
+      const ind = document.createElement('div');
+      ind.className = 'ptr-indicator';
+      ind.innerHTML = '<i class="fas fa-arrow-down"></i>';
+      document.body.appendChild(ind);
+      let startY = 0, dy = 0, active = false;
+      const MAX = 90, TRIGGER = 70;
+      scroll.addEventListener('touchstart', (e) => {
+        active = false; dy = 0;
+        if (scroll.scrollTop > 0 || e.touches.length !== 1) return;
+        if (e.target.closest && e.target.closest('input,textarea,select,.items-table,.modal,[contenteditable]')) return;
+        startY = e.touches[0].clientY; active = true;
+      }, { passive: true });
+      scroll.addEventListener('touchmove', (e) => {
+        if (!active) return;
+        dy = e.touches[0].clientY - startY;
+        if (dy <= 0 || scroll.scrollTop > 0) { ind.style.opacity = 0; return; }
+        const p = Math.min(dy, MAX);
+        ind.style.opacity = Math.min(1, p / TRIGGER);
+        ind.style.transform = 'translate(-50%,' + (p - 10) + 'px) rotate(' + (p >= TRIGGER ? 180 : 0) + 'deg)';
+      }, { passive: true });
+      scroll.addEventListener('touchend', () => {
+        if (!active) return;
+        active = false;
+        if (dy >= TRIGGER && scroll.scrollTop <= 0) {
+          ind.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+          ind.style.opacity = 1; ind.style.transform = 'translate(-50%,50px)';
+          try { navigator.serviceWorker?.getRegistration().then(r => r && r.update()); } catch (e) {}
+          setTimeout(() => location.reload(), 250);
+        } else {
+          ind.style.opacity = 0; ind.style.transform = 'translate(-50%,-10px)';
+        }
+      }, { passive: true });
+    })();
   }
 
-  function switchView(view) {
+  function switchView(view, fromHistory) {
     state.currentView = view;
 
     $$('.view-panel').forEach(p => p.classList.remove('active'));
@@ -1061,6 +1129,13 @@
 
     updateBreadcrumb(view);
     updateWorkspaceHeader(view);
+
+    // Bouton Retour : chaque changement d'écran ajoute une entrée d'historique
+    if (!fromHistory && window.__pgHist && !(history.state && history.state.view === view)) {
+      try { history.pushState({ pg: 'app', view: view }, ''); } catch (e) {}
+    }
+    document.getElementById('mobileBottomNav')?.classList.remove('nav-hidden');
+    document.getElementById('mobileActionBar')?.classList.remove('nav-hidden');
   }
 
   function updateBreadcrumb(view) {
@@ -2945,7 +3020,7 @@ ${wordsHtml}${payHtml}${d.notes ? `<div style="margin-top:3cqw;white-space:pre-l
       }
     });
 
-    ['#btnLogout', '#btnLogoutTop'].forEach(sel => $(sel)?.addEventListener('click', async () => {
+    ['#btnLogout'].forEach(sel => $(sel)?.addEventListener('click', async () => {
       if (!confirm('Se déconnecter ?')) return;
       await doLogout();
     }));
@@ -2968,10 +3043,12 @@ ${wordsHtml}${payHtml}${d.notes ? `<div style="margin-top:3cqw;white-space:pre-l
     // Thème clair / sombre
     let theme = 'light'; try { theme = window.localStorage.getItem('pg_theme') || 'light'; } catch (_) {}
     applyTheme(theme);
-    $('#btnTheme')?.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    $('#themeSwitch')?.addEventListener('change', e => {
+      const next = e.target.checked ? 'dark' : 'light';
       applyTheme(next); try { window.localStorage.setItem('pg_theme', next); } catch (_) {}
     });
+    $('#btnLogoutSettings')?.addEventListener('click', async () => { if (confirm('Se déconnecter ?')) await doLogout(); });
+    $('#btnMakeBL2')?.addEventListener('click', () => createDeliveryFrom(collectData()));
     // Éditeur mobile : onglets Formulaire / Aperçu + barre d'actions
     $('#editorTabs')?.addEventListener('click', e => {
       const b = e.target.closest('button[data-tab]'); if (!b) return;
@@ -3050,7 +3127,7 @@ ${wordsHtml}${payHtml}${d.notes ? `<div style="margin-top:3cqw;white-space:pre-l
       if (data === true) {
         state.isAdmin = true; state.docLimit = 100000; updateCounterBadge(); loadCodes();
         const pend = await loadUsers();
-        if (pend) toast(`${pend} compte${pend > 1 ? 's' : ''} en attente de validation (Mon entreprise › Administration)`, 'warning', 9000);
+        if (pend) toast(`${pend} compte${pend > 1 ? 's' : ''} en attente de validation (Mon entreprise › Administration)`, 'warning', 5000);
       }
     } catch (_) { /* pas admin */ }
   }
@@ -3461,6 +3538,7 @@ ${wordsHtml}${payHtml}${d.notes ? `<div style="margin-top:3cqw;white-space:pre-l
       showGate(acc); return;
     }
     hideGate();
+    const ae = $('#accountEmail'); if (ae) ae.textContent = state.currentUser?.email || '—';
     state.isAdmin = !!acc.admin;
     state.docLimit = acc.admin ? 100000 : (acc.doc_limit || DOC_LIMIT);
     clearInterval(_appPoll);   // un blocage décidé par l'admin prend effet en moins d'une minute
